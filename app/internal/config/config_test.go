@@ -67,7 +67,8 @@ discord:
       match:
         source: shop
         severity: [error, critical]
-`, discordEnv("NOTICOEL_DISCORD_WEBHOOK_CI_CD", "ci-url", "NOTICOEL_DISCORD_WEBHOOK_ALERTS", "alerts-url"))
+`, discordEnv("NOTICOEL_DISCORD_WEBHOOK_CI_CD", "ci-url", "NOTICOEL_DISCORD_WEBHOOK_ALERTS", "alerts-url",
+		"NOTICOEL_DISCORD_WEBHOOK_UNROUTED", "unrouted-url", "NOTICOEL_DISCORD_WEBHOOK_EMPTY", ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +80,7 @@ discord:
 			{"ci-cd", "ci-url", DiscordMatch{Category: []string{"ci"}}},
 			{"alerts", "alerts-url", DiscordMatch{Source: []string{"shop"}, Severity: []string{"error", "critical"}}},
 		},
+		Channels: map[string]string{"ci_cd": "ci-url", "alerts": "alerts-url", "unrouted": "unrouted-url"},
 	}
 	if !reflect.DeepEqual(cfg.Notifiers.Discord, want) {
 		t.Errorf("got %+v, want %+v", cfg.Notifiers.Discord, want)

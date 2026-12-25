@@ -357,6 +357,29 @@ export NOTICOEL_DISCORD_WEBHOOK_ALERTS=...
 - An event matching no route goes to the default channel.
 - Noticoel refuses to start if a route is invalid or its webhook variable is missing.
 
+### Choosing the channel in the request
+
+A producer can pick the channel itself with the optional `discord_channel` field of `POST /api/v1/events/create`:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/events/create \
+  -H "Authorization: Bearer $NOTICOEL_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "source": "yoostart",
+    "type": "subscription.created",
+    "severity": "info",
+    "title": "New subscription",
+    "message": "Pro plan",
+    "discord_channel": "billing"
+  }'
+```
+
+- Every `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable defines a channel that can be targeted, whether or not a route uses it: no `config.yaml` needed. `default` is the channel of `NOTICOEL_DISCORD_WEBHOOK`.
+- The event goes to that channel only; the routes are ignored. Without `discord_channel`, they apply as usual.
+- An unknown channel is rejected with a `400`, and the event isn't stored.
+- Other notifiers, such as Telegram, still receive the event. If Discord is disabled, the field is ignored.
+
 ---
 
 # Adapters
@@ -450,14 +473,6 @@ Future versions will introduce:
 Contributions are welcome.
 
 Feel free to open an issue or submit a pull request.
-
----
-
-# Project Status
-
-⚠️ Noticoel is under active development.
-
-The API is experimental and may change before the first stable release.
 
 ---
 

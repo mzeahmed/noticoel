@@ -15,7 +15,8 @@ import (
 
 func TestTargets(t *testing.T) {
 	cfg := Config{
-		Webhook: "default-url",
+		Webhook:  "default-url",
+		Channels: map[string]string{"ci_cd": "cd-url", "alerts": "alerts-url"},
 		Routes: []Route{
 			{"ci", "ci-url", Match{Category: []string{"ci"}}},
 			{"billing", "billing-url", Match{Type: []string{"subscription.*", "invoice.paid"}}},
@@ -39,6 +40,9 @@ func TestTargets(t *testing.T) {
 		{"several routes", notifier.Message{Category: "ci", Severity: "error"}, []string{"ci", "alerts"}},
 		{"same channel once", notifier.Message{Source: "monitoring", Severity: "critical"}, []string{"alerts"}},
 		{"all criteria met", notifier.Message{Source: "shop/fr", Severity: "warning"}, []string{"shop"}},
+		{"targeted channel overrides routes", notifier.Message{Category: "ci", DiscordChannel: "alerts"}, []string{"alerts"}},
+		{"targeted name is normalized", notifier.Message{DiscordChannel: "CI-CD"}, []string{"CI-CD"}},
+		{"targeted default overrides routes", notifier.Message{Category: "ci", DiscordChannel: "default"}, []string{"default"}},
 		{"one criterion missed", notifier.Message{Source: "shop/fr", Severity: "info"}, []string{"default"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,5 +101,15 @@ func TestNotifyReportsFailingChannelOnly(t *testing.T) {
 
 	if got := result.Error.Error(); !strings.Contains(got, "channel broken: 404 Not Found") || strings.Contains(got, "working") {
 		t.Errorf("unexpected error: %s", got)
+	}
+}
+
+func TestValidateTargetedChannel(t *testing.T) {
+	n := New(Config{Webhook: "default-url", Channels: map[string]string{"ci": "ci-url"}})
+
+	for channel, valid := range map[string]bool{"": true, "ci": true, "default": true, "typo": false} {
+		if err := n.Validate(notifier.Message{DiscordChannel: channel}); (err == nil) != valid {
+			t.Errorf("Validate(%q) = %v, want valid = %t", channel, err, valid)
+		}
 	}
 }

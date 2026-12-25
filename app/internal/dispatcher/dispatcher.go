@@ -29,6 +29,19 @@ func (d *Dispatcher) Register(n notifier.Notifier) {
 	d.notifiers = append(d.notifiers, n)
 }
 
+// Validate returns the first objection a registered notifier has to msg.
+func (d *Dispatcher) Validate(msg notifier.Message) error {
+	for _, n := range d.notifiers {
+		if v, ok := n.(notifier.Validator); ok {
+			if err := v.Validate(msg); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
 // Dispatch sends msg to every registered notifier concurrently, so a slow
 // channel doesn't delay the others, and waits for all of them. Results
 // are in registration order.

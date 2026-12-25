@@ -53,9 +53,34 @@ type target struct {
 	webhook string
 }
 
-// targets returns the channels msg goes to: those of every matching route,
-// each webhook at most once, or the default channel when none matches.
+// defaultChannel is the name of the channel behind Config.Webhook.
+const defaultChannel = "default"
+
+// channelWebhook returns the webhook of a channel targeted by name.
+func (c Config) channelWebhook(name string) (string, bool) {
+	key := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
+
+	if webhook, ok := c.Channels[key]; ok {
+		return webhook, true
+	}
+
+	if key == defaultChannel {
+		return c.Webhook, true
+	}
+
+	return "", false
+}
+
+// targets returns the channels msg goes to: the one it targets if any,
+// else those of every matching route, each webhook at most once, or the
+// default channel when none matches.
 func (c Config) targets(msg notifier.Message) []target {
+	if msg.DiscordChannel != "" {
+		if webhook, ok := c.channelWebhook(msg.DiscordChannel); ok {
+			return []target{{msg.DiscordChannel, webhook}}
+		}
+	}
+
 	var targets []target
 
 	seen := make(map[string]bool)
@@ -70,7 +95,7 @@ func (c Config) targets(msg notifier.Message) []target {
 	}
 
 	if len(targets) == 0 {
-		return []target{{"default", c.Webhook}}
+		return []target{{defaultChannel, c.Webhook}}
 	}
 
 	return targets

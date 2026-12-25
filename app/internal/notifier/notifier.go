@@ -21,6 +21,10 @@ type Message struct {
 	// Repository is the repository or project the event is about. Empty
 	// when the producer didn't provide one.
 	Repository string
+
+	// DiscordChannel is the Discord channel targeted by the producer.
+	// Empty leaves the choice to the Discord routes.
+	DiscordChannel string
 }
 
 // Origin tells the reader where the notification comes from: the source,
@@ -38,6 +42,12 @@ func (m Message) Origin() string {
 	}
 
 	return origin
+}
+
+// Validator is implemented by notifiers that can tell, before the event is
+// accepted, that a message isn't deliverable as requested.
+type Validator interface {
+	Validate(msg Message) error
 }
 
 type Notifier interface {

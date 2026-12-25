@@ -118,11 +118,20 @@ func parseDiscordRoutes(section yaml.Node) ([]DiscordRoute, error) {
 	return routes, nil
 }
 
-// loadDiscordWebhooks checks the default webhook and fills in each route's
-// from the environment.
+// loadDiscordWebhooks checks the default webhook, then reads each
+// channel's from the environment and fills in the routes'.
 func loadDiscordWebhooks(cfg *DiscordConfig) error {
 	if cfg.Webhook == "" {
 		return errors.New(discordWebhookEnv + " environment variable is required when Discord is enabled")
+	}
+
+	cfg.Channels = make(map[string]string)
+
+	for _, kv := range os.Environ() {
+		key, webhook, _ := strings.Cut(kv, "=")
+		if name, ok := strings.CutPrefix(key, discordWebhookEnv+"_"); ok && name != "" && webhook != "" {
+			cfg.Channels[strings.ToLower(name)] = webhook
+		}
 	}
 
 	for i := range cfg.Routes {

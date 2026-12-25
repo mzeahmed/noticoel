@@ -56,9 +56,10 @@ func runConfig() error {
 		}
 
 		disp.Register(discord.New(discord.Config{
-			Enabled: cfg.Notifiers.Discord.Enabled,
-			Webhook: cfg.Notifiers.Discord.Webhook,
-			Routes:  routes,
+			Enabled:  cfg.Notifiers.Discord.Enabled,
+			Webhook:  cfg.Notifiers.Discord.Webhook,
+			Routes:   routes,
+			Channels: cfg.Notifiers.Discord.Channels,
 		}))
 	}
 

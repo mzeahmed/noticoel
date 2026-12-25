@@ -61,6 +61,11 @@ type Event struct {
 	// tag, url, plan, amount...) that doesn't belong in Title/Message.
 	Metadata map[string]string `json:"metadata,omitempty"`
 
+	// DiscordChannel names the Discord channel to notify, bypassing the
+	// configured routes. Optional. It only affects delivery and isn't
+	// stored with the event.
+	DiscordChannel string `json:"discord_channel,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 }
 

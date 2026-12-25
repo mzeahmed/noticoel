@@ -71,6 +71,19 @@ func (n *Notifier) Name() string {
 	return "discord"
 }
 
+// Validate rejects messages targeting an unknown channel.
+func (n *Notifier) Validate(msg notifier.Message) error {
+	if msg.DiscordChannel == "" {
+		return nil
+	}
+
+	if _, ok := n.config.channelWebhook(msg.DiscordChannel); !ok {
+		return fmt.Errorf("unknown discord_channel %q", msg.DiscordChannel)
+	}
+
+	return nil
+}
+
 // Notify sends msg to every channel it is routed to, concurrently. It
 // succeeds only if all of them accept it.
 func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Result {

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Discord notifier: events are sent to a Discord channel webhook as an embed colored by severity (`NOTICOEL_DISCORD_ENABLED`, `NOTICOEL_DISCORD_WEBHOOK`)
 - Discord routes: `config/config.yaml` can send events to different channels based on their source, category, type or severity, with one `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable per channel
+- `discord_channel` event field, to choose the Discord channel in the request itself instead of relying on the routes
 - `NOTICOEL_INSTANCE` names the Noticoel server in every notification, e.g. to tell a local test server from production
 
 ### Changed

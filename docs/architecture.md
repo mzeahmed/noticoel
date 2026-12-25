@@ -145,6 +145,8 @@ type Event struct {
     Title    string            `json:"title"`
     Message  string            `json:"message"`
     Metadata map[string]string `json:"metadata,omitempty"`
+
+    DiscordChannel string `json:"discord_channel,omitempty"`
 }
 ```
 
@@ -153,6 +155,7 @@ type Event struct {
 - **Type** — the specific event within Source/Category, e.g. `subscription.created`.
 - **Severity** — a closed set of values (`info`, `warning`, `error`, `critical`) driving how notifiers present the event and, later, routing rules.
 - **Metadata** — arbitrary producer-specific context that doesn't belong in Title/Message.
+- **DiscordChannel** — an optional Discord channel to notify, bypassing the routes. A delivery instruction, not stored with the event.
 
 Every notifier receives the same Event object.
 

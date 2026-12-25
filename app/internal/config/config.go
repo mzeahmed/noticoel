@@ -101,6 +101,10 @@ type DiscordConfig struct {
 	Enabled bool
 	Webhook string
 	Routes  []DiscordRoute
+
+	// Channels holds the webhook of every NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>
+	// variable, by lowercase <CHANNEL>. An event can target any of them.
+	Channels map[string]string
 }
 
 // EmailConfig configures the email (SMTP) notifier.
