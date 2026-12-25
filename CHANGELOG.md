@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Discord notifier: events are sent to a Discord channel webhook as an embed colored by severity (`NOTICOEL_DISCORD_ENABLED`, `NOTICOEL_DISCORD_WEBHOOK`)
+- Discord routes: `config/config.yaml` can send events to different channels based on their source, category, type or severity, with one `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable per channel
+
+### Changed
+
+- Notifiers are now called concurrently, each limited to 8 seconds, so a slow channel no longer delays the others
+- Noticoel now refuses to start if Discord is enabled without `NOTICOEL_DISCORD_WEBHOOK`
+
+### Fixed
+
+- A setting absent from an existing `config.yaml` now keeps its default instead of becoming empty, `0` or `false`. If your file has no `notifiers.telegram.enabled`, Telegram is now enabled as documented: set `NOTICOEL_TELEGRAM_ENABLED=false` if you don't want it
+
+### Security
+
+- The Telegram bot token no longer appears in the logs when a request to Telegram fails
+
 ## [0.1.4] - 2026-07-20
 
 ### Added

@@ -60,7 +60,7 @@ Deliver the first production-ready notification service.
 ## Notifiers
 
 - [x] Telegram
-- [ ] Discord
+- [x] Discord
 - [ ] ntfy
 - [ ] Email
 - [ ] Webhook

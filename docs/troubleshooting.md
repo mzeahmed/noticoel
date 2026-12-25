@@ -14,6 +14,14 @@ Common problems and how to fix them, grouped by symptom.
 
 Telegram is enabled by default (`NOTICOEL_TELEGRAM_ENABLED=true`). Either set both variables (see [Notifiers → Telegram](../README.md#telegram)), or set `NOTICOEL_TELEGRAM_ENABLED=false` if you don't want Telegram notifications.
 
+## `NOTICOEL_DISCORD_WEBHOOK environment variable is required when Discord is enabled`
+
+Set it to your channel's webhook URL (see [Notifiers → Discord](../README.md#discord)), or set `NOTICOEL_DISCORD_ENABLED=false`.
+
+## `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL> environment variable is required by the Discord route to channel ...`
+
+`config.yaml` routes events to a channel whose webhook URL isn't set. Set the variable named in the message, or remove the route (see [One channel per kind of event](../README.md#one-channel-per-kind-of-event)).
+
 ---
 
 # Events are accepted but no Telegram message arrives

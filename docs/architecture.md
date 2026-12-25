@@ -189,7 +189,7 @@ The Dispatcher coordinates notification delivery.
 Responsibilities:
 
 - receive an Event
-- call every enabled notifier
+- call every enabled notifier concurrently, with a timeout
 - collect delivery errors
 - report failures
 
@@ -244,6 +244,7 @@ app/
             event/
             health/
         notifier/
+            discord/
             telegram/
         router/
         version/
@@ -327,7 +328,7 @@ Schema lives in `internal/database/migrations` (Goose); queries live in `interna
 
 ## config
 
-Loads infrastructure configuration (server, database, notifiers, secrets) entirely from `NOTICOEL_*` environment variables — see [Configuration](#configuration). The YAML file it also accepts is optional: reserved for future business configuration, and read with gopkg.in/yaml.v3 only as a fallback for deployments still on a pre-2.0 `config.yaml`.
+Loads infrastructure configuration (server, database, notifiers, secrets) entirely from `NOTICOEL_*` environment variables — see [Configuration](#configuration). The YAML file it also accepts is optional: it holds the Discord routing rules, and also serves as a fallback for deployments still on a pre-2.0 `config.yaml`.
 
 ---
 
@@ -353,12 +354,12 @@ Infrastructure configuration — server, database, which notifiers are enabled, 
 cfg := config.Load("config/config.yaml")
 ```
 
-`Load` reads every field from its environment variable, e.g. `NOTICOEL_SERVER_PORT`, `NOTICOEL_DATABASE_PATH`, `NOTICOEL_TELEGRAM_ENABLED`, falling back to a hardcoded default (`8080`, `./data/noticoel.db`, `true`...) when unset. `NOTICOEL_AUTH_TOKEN` has no default and is always required; the Telegram credentials are required only while `NOTICOEL_TELEGRAM_ENABLED` is `true`.
+`Load` reads every field from its environment variable, e.g. `NOTICOEL_SERVER_PORT`, `NOTICOEL_DATABASE_PATH`, `NOTICOEL_TELEGRAM_ENABLED`, falling back to a hardcoded default (`8080`, `./data/noticoel.db`, `true`...) when unset. `NOTICOEL_AUTH_TOKEN` has no default and is always required; the Telegram credentials are required only while `NOTICOEL_TELEGRAM_ENABLED` is `true`, and `NOTICOEL_DISCORD_WEBHOOK` only while `NOTICOEL_DISCORD_ENABLED` is `true`.
 
 The `path` argument is optional in every sense: if the file doesn't exist, `Load` just skips it. It exists for two things:
 
 1. **A pre-2.0 `config.yaml`** (with `server:`, `database:`, `notifiers:` sections) — if present, it's decoded and used as a fallback for any field whose environment variable isn't set, so an in-place upgrade doesn't break an existing deployment.
-2. **Future business configuration** — routing rules, notification templates — that doesn't map cleanly onto environment variables. Nothing uses this yet.
+2. **Discord routing rules** (`discord.routes`), which don't map cleanly onto environment variables. Each channel's webhook URL is a secret, so it stays in the environment (`NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>`). The rules are applied inside the Discord notifier; the Dispatcher knows nothing about them.
 
 Set secrets via a `.env` file at the repository root for local development (copy `.env.example` to `.env`), or inject them directly as real environment variables in production. See the README's [Configuration](../README.md#configuration) section for the full variable list.
 

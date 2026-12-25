@@ -2,9 +2,17 @@ package dispatcher
 
 import (
 	"context"
+	"fmt"
+	"sync"
+	"time"
 
 	"github.com/mzeahmed/noticoel/internal/notifier"
 )
+
+// notifyTimeout bounds each delivery. Dispatch runs within the HTTP
+// request that published the event, so it must stay below the server's
+// WriteTimeout (10s) for the producer to still get its response.
+const notifyTimeout = 8 * time.Second
 
 type Dispatcher struct {
 	notifiers []notifier.Notifier
@@ -18,12 +26,38 @@ func (d *Dispatcher) Register(n notifier.Notifier) {
 	d.notifiers = append(d.notifiers, n)
 }
 
+// Dispatch sends msg to every registered notifier concurrently, so a slow
+// channel doesn't delay the others, and waits for all of them. Results
+// are in registration order.
 func (d *Dispatcher) Dispatch(ctx context.Context, msg notifier.Message) []notifier.Result {
-	results := make([]notifier.Result, 0, len(d.notifiers))
+	ctx, cancel := context.WithTimeout(ctx, notifyTimeout)
+	defer cancel()
 
-	for _, n := range d.notifiers {
-		results = append(results, n.Notify(ctx, msg))
+	results := make([]notifier.Result, len(d.notifiers))
+
+	var wg sync.WaitGroup
+	for i, n := range d.notifiers {
+		wg.Go(func() {
+			results[i] = notify(ctx, n, msg)
+		})
 	}
+	wg.Wait()
 
 	return results
+}
+
+// notify calls n, turning a panic into a failed Result: the HTTP recovery
+// middleware doesn't cover goroutines, so it would crash the process.
+func notify(ctx context.Context, n notifier.Notifier, msg notifier.Message) (result notifier.Result) {
+	defer func() {
+		if r := recover(); r != nil {
+			result = notifier.Result{
+				Notifier: n.Name(),
+				Error:    fmt.Errorf("panic: %v", r),
+				SentAt:   time.Now(),
+			}
+		}
+	}()
+
+	return n.Notify(ctx, msg)
 }
