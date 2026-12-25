@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Notifications now start with the event's source, followed by its repository (`metadata.repository` or `metadata.project`) when there is one
 - Notifiers are now called concurrently, each limited to 8 seconds, so a slow channel no longer delays the others
 - Noticoel now refuses to start if Discord is enabled without `NOTICOEL_DISCORD_WEBHOOK`
 

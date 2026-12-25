@@ -16,6 +16,7 @@ import (
 // Discord rejects the whole message when an embed exceeds these limits,
 // counted in characters.
 const (
+	maxAuthorLength      = 256
 	maxTitleLength       = 256
 	maxDescriptionLength = 4096
 )
@@ -39,9 +40,16 @@ type webhookRequest struct {
 }
 
 type embed struct {
+	Author      author `json:"author"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Color       int    `json:"color"`
+}
+
+// author is the line above the title. It shows the event's origin,
+// so that producers sharing a channel can be told apart.
+type author struct {
+	Name string `json:"name"`
 }
 
 // allowedMentions with an empty (non-null) Parse list disables every
@@ -79,6 +87,7 @@ func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Re
 func (n *Notifier) notify(ctx context.Context, msg notifier.Message) error {
 	payload, err := json.Marshal(webhookRequest{
 		Embeds: []embed{{
+			Author:      author{Name: truncate(msg.Origin(), maxAuthorLength)},
 			Title:       truncate(fmt.Sprintf("[%s] %s", msg.Severity, msg.Title), maxTitleLength),
 			Description: truncate(msg.Message, maxDescriptionLength),
 			Color:       severityColor(msg.Severity),

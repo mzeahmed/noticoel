@@ -283,6 +283,8 @@ Air automatically rebuilds and restarts Noticoel whenever a `.go`, `.yaml` or `.
 
 # Notifiers
 
+Every notification starts with where it comes from: the event's `source`, followed by its repository when `metadata` has a `repository` (or `project`) key, e.g. `forgejo · example/example-app`.
+
 ## Telegram
 
 ### 1. Create a bot

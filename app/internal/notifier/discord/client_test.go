@@ -28,9 +28,11 @@ func TestNotifySendsEmbed(t *testing.T) {
 	defer srv.Close()
 
 	result := New(Config{Webhook: srv.URL}).Notify(context.Background(), notifier.Message{
-		Severity: "error",
-		Title:    "Build failed",
-		Message:  "@everyone " + strings.Repeat("é", 5000),
+		Source:     "forgejo",
+		Repository: "acme/app",
+		Severity:   "error",
+		Title:      "Build failed",
+		Message:    "@everyone " + strings.Repeat("é", 5000),
 	})
 
 	if !result.Success || result.Notifier != "discord" {
@@ -56,6 +58,10 @@ func TestNotifySendsEmbed(t *testing.T) {
 	}
 
 	e := got.Embeds[0]
+	if e.Author.Name != "forgejo · acme/app" {
+		t.Errorf("got author %q, want the event origin", e.Author.Name)
+	}
+
 	if e.Title != "[error] Build failed" || e.Color != colorError {
 		t.Errorf("got title %q, color %#x", e.Title, e.Color)
 	}

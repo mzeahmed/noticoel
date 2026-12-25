@@ -61,12 +61,13 @@ func (s *Service) Create(ctx context.Context, e Event) (Event, error) {
 // dispatch sends e to every registered notifier and logs any failure.
 func (s *Service) dispatch(ctx context.Context, e Event) {
 	results := s.dispatcher.Dispatch(ctx, notifier.Message{
-		Source:   e.Source,
-		Category: e.Category,
-		Type:     e.Type,
-		Severity: string(e.Severity),
-		Title:    e.Title,
-		Message:  e.Message,
+		Source:     e.Source,
+		Category:   e.Category,
+		Type:       e.Type,
+		Severity:   string(e.Severity),
+		Title:      e.Title,
+		Message:    e.Message,
+		Repository: repository(e.Metadata),
 	})
 
 	for _, result := range results {
@@ -79,6 +80,16 @@ func (s *Service) dispatch(ctx context.Context, e Event) {
 			)
 		}
 	}
+}
+
+// repository returns the repository an event is about. GitLab calls it a
+// project.
+func repository(metadata map[string]string) string {
+	if r := metadata["repository"]; r != "" {
+		return r
+	}
+
+	return metadata["project"]
 }
 
 // List returns a page of events, most recently created first.

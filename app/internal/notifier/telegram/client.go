@@ -39,7 +39,8 @@ func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Re
 	body := sendMessageRequest{
 		ChatID: n.config.ChatID,
 		Text: fmt.Sprintf(
-			"[%s] %s\n\n%s",
+			"%s\n[%s] %s\n\n%s",
+			msg.Origin(),
 			msg.Severity,
 			msg.Title,
 			msg.Message,
