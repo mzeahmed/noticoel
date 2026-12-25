@@ -137,10 +137,10 @@ server, database, notifiers, secrets — everything infrastructure-related
 
 config/config.yaml (optional)
     ↓
-future business configuration (routing rules, templates...) — unused today
+Discord routing rules
 ```
 
-Noticoel validates its required secrets at startup and refuses to start if one is missing. `NOTICOEL_AUTH_TOKEN` is always required; the Telegram variables are required only while `NOTICOEL_TELEGRAM_ENABLED` is `true` (the default).
+Noticoel validates its required secrets at startup and refuses to start if one is missing. `NOTICOEL_AUTH_TOKEN` is always required; the Telegram variables are required only while `NOTICOEL_TELEGRAM_ENABLED` is `true` (the default), and `NOTICOEL_DISCORD_WEBHOOK` only while `NOTICOEL_DISCORD_ENABLED` is `true`.
 
 ## Environment variables
 
@@ -157,6 +157,7 @@ Noticoel validates its required secrets at startup and refuses to start if one i
 | Variable | Default | Description |
 |---|---|---|
 | `NOTICOEL_DEBUG` | `false` | Human-readable logs at DEBUG level instead of JSON at INFO |
+| `NOTICOEL_INSTANCE` | *(empty)* | Name of this Noticoel server, shown in every notification (e.g. `local`, `staging`) |
 | `NOTICOEL_SERVER_HOST` | `0.0.0.0` | HTTP server bind address |
 | `NOTICOEL_SERVER_PORT` | `8080` | HTTP server port |
 | `NOTICOEL_DATABASE_PATH` | `./data/noticoel.db` | SQLite database file path |
@@ -167,7 +168,8 @@ Noticoel validates its required secrets at startup and refuses to start if one i
 | `NOTICOEL_WEBHOOK_ENABLED` | `false` | Enable the generic webhook notifier |
 | `NOTICOEL_WEBHOOK_URL` | *(empty)* | Webhook URL to call |
 | `NOTICOEL_DISCORD_ENABLED` | `false` | Enable the Discord notifier |
-| `NOTICOEL_DISCORD_WEBHOOK` | *(empty)* | Discord webhook URL |
+| `NOTICOEL_DISCORD_WEBHOOK` | *(empty)* | Discord webhook URL of the default channel — required while Discord is enabled (see [Notifiers → Discord](#discord)) |
+| `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` | *(empty)* | Discord webhook URL of a routed channel — required for each channel used in [Discord routes](#one-channel-per-kind-of-event) |
 | `NOTICOEL_EMAIL_ENABLED` | `false` | Enable the email (SMTP) notifier |
 | `NOTICOEL_EMAIL_HOST` | *(empty)* | SMTP host |
 | `NOTICOEL_EMAIL_PORT` | `587` | SMTP port |
@@ -175,7 +177,7 @@ Noticoel validates its required secrets at startup and refuses to start if one i
 | `NOTICOEL_EMAIL_PASSWORD` | *(empty)* | SMTP password |
 | `NOTICOEL_EMAIL_FROM` | *(empty)* | "From" address for outgoing emails |
 
-> ntfy, generic webhook, Discord and email aren't implemented as notifiers yet (see [Roadmap](docs/roadmap.md)) — their configuration is already wired up so enabling them will be a config-only change once they land.
+> ntfy, generic webhook and email aren't implemented as notifiers yet (see [Roadmap](docs/roadmap.md)) — their configuration is already wired up so enabling them will be a config-only change once they land.
 
 ## Deployment scenarios
 
@@ -252,7 +254,7 @@ Fill in your own values, keeping in mind that:
 
 ## Optional config.yaml
 
-`config/config.yaml` is reserved for future business configuration — routing rules, notification templates, and the like — that doesn't map cleanly onto environment variables. None of that exists yet, so most deployments don't need this file at all.
+`config/config.yaml` holds the configuration that doesn't map cleanly onto environment variables: today, the [Discord routes](#one-channel-per-kind-of-event). Most deployments don't need this file at all. It is read once, at startup.
 
 ```bash
 cp app/config/config.yaml.example app/config/config.yaml
@@ -282,6 +284,10 @@ Air automatically rebuilds and restarts Noticoel whenever a `.go`, `.yaml` or `.
 
 # Notifiers
 
+Every notification starts with where it comes from: the event's `source`, followed by its repository when `metadata` has a `repository` (or `project`) key, e.g. `test · example/example-app`.
+
+If several Noticoel servers notify the same channels, set `NOTICOEL_INSTANCE` to tell them apart. With `NOTICOEL_INSTANCE=local`, notifications sent while testing on your machine start with `[local] test · example/example-app`.
+
 ## Telegram
 
 ### 1. Create a bot
@@ -306,6 +312,73 @@ Find `"chat":{"id": ...}` in the JSON response — that number is your `NOTICOEL
 ### 3. Configure Noticoel
 
 Set both as environment variables — see [Configuration](#configuration) for how, depending on your deployment. `NOTICOEL_TELEGRAM_ENABLED` must also be `true` (the default).
+
+## Discord
+
+1. In Discord, open the target channel's settings → **Integrations** → **Webhooks** (requires the *Manage Webhooks* permission).
+2. Create a webhook and copy its URL. Treat it as a secret: anyone who has it can post to the channel.
+3. Configure Noticoel:
+
+```bash
+export NOTICOEL_DISCORD_ENABLED=true
+export NOTICOEL_DISCORD_WEBHOOK=https://discord.com/api/webhooks/<ID>/<TOKEN>
+```
+
+Each event is sent as an embed colored by severity. Titles and messages beyond Discord's limits (256 and 4096 characters) are truncated, and mentions such as `@everyone` don't notify anyone.
+
+To use Discord without Telegram, also set `NOTICOEL_TELEGRAM_ENABLED=false`.
+
+### One channel per kind of event
+
+A Discord webhook posts to a single channel. To spread events over several channels, create one webhook per channel and add routes to the [optional config.yaml](#optional-configyaml):
+
+```yaml
+discord:
+  routes:
+    - channel: ci
+      match: { category: ci }
+    - channel: billing
+      match: { type: "subscription.*" }
+    - channel: alerts
+      match: { severity: [error, critical] }
+```
+
+`channel` is a name of your choice (letters, digits, `-` and `_`). It determines the variable holding that channel's webhook URL — uppercase, with `-` replaced by `_`:
+
+```bash
+export NOTICOEL_DISCORD_WEBHOOK=...          # default channel
+export NOTICOEL_DISCORD_WEBHOOK_CI=...
+export NOTICOEL_DISCORD_WEBHOOK_BILLING=...
+export NOTICOEL_DISCORD_WEBHOOK_ALERTS=...
+```
+
+- `match` accepts `source`, `category`, `type` and `severity`. Each takes a value or a list, where any value may match; when several fields are given, all of them must match. Matching is case-sensitive, and `*` stands for any characters.
+- An event goes to the channel of **every** matching route: with the routes above, a failed CI workflow is posted to both `ci` and `alerts`. A channel never gets the same event twice.
+- An event matching no route goes to the default channel.
+- Noticoel refuses to start if a route is invalid or its webhook variable is missing.
+
+### Choosing the channel in the request
+
+A producer can pick the channel itself with the optional `discord_channel` field of `POST /api/v1/events/create`:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/events/create \
+  -H "Authorization: Bearer $NOTICOEL_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "source": "yoostart",
+    "type": "subscription.created",
+    "severity": "info",
+    "title": "New subscription",
+    "message": "Pro plan",
+    "discord_channel": "billing"
+  }'
+```
+
+- Every `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable defines a channel that can be targeted, whether or not a route uses it: no `config.yaml` needed. `default` is the channel of `NOTICOEL_DISCORD_WEBHOOK`.
+- The event goes to that channel only; the routes are ignored. Without `discord_channel`, they apply as usual.
+- An unknown channel is rejected with a `400`, and the event isn't stored.
+- Other notifiers, such as Telegram, still receive the event. If Discord is disabled, the field is ignored.
 
 ---
 
@@ -400,14 +473,6 @@ Future versions will introduce:
 Contributions are welcome.
 
 Feel free to open an issue or submit a pull request.
-
----
-
-# Project Status
-
-⚠️ Noticoel is under active development.
-
-The API is experimental and may change before the first stable release.
 
 ---
 

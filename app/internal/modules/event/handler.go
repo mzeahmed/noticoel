@@ -33,6 +33,11 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.service.Validate(e); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	created, err := h.service.Create(r.Context(), e)
 	if err != nil {
 		h.log.Error("failed to store event", "error", err)

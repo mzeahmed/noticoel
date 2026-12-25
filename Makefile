@@ -106,8 +106,8 @@ sqlc: ## Regenerate Go code from SQL queries
 # Examples
 # ==============================================================================
 
-send: ## Send a sample event (EVENT=workflow-success|workflow-failure|release, default workflow-success)
-	bash examples/scripts/send.sh examples/events/$(or $(EVENT),workflow-success).json
+send: ## Send a sample event (EVENT=workflow-success|workflow-failure|release, default workflow-success; CHANNEL=<discord channel>)
+	bash examples/scripts/send.sh examples/events/$(or $(EVENT),workflow-success).json $(CHANNEL)
 
 list: ## List stored events (LIMIT=20, OFFSET=0)
 	bash examples/scripts/list.sh $(or $(LIMIT),20) $(or $(OFFSET),0)

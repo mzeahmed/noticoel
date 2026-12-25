@@ -39,7 +39,8 @@ func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Re
 	body := sendMessageRequest{
 		ChatID: n.config.ChatID,
 		Text: fmt.Sprintf(
-			"[%s] %s\n\n%s",
+			"%s\n[%s] %s\n\n%s",
+			msg.Origin(),
 			msg.Severity,
 			msg.Title,
 			msg.Message,
@@ -64,7 +65,7 @@ func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Re
 		return notifier.Result{
 			Notifier: n.Name(),
 			Success:  false,
-			Error:    err,
+			Error:    notifier.WithoutURL(err),
 			SentAt:   time.Now(),
 		}
 	}
@@ -77,7 +78,7 @@ func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Re
 		return notifier.Result{
 			Notifier: n.Name(),
 			Success:  false,
-			Error:    err,
+			Error:    notifier.WithoutURL(err),
 			SentAt:   time.Now(),
 		}
 	}

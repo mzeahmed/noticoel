@@ -9,9 +9,8 @@
 //
 // The YAML file passed to Load is optional. It exists for structured
 // business configuration that doesn't map cleanly onto environment
-// variables (routing rules, notification templates... none of which
-// exist yet). If it's absent, Load simply falls back to environment
-// variables and defaults. If an older-style file (with `server:`,
+// variables: today, the Discord routing rules. If it's absent, Load
+// simply falls back to environment variables and defaults. If an older-style file (with `server:`,
 // `database:`, `notifiers:` sections) is still present, those values are
 // used as a fallback wherever the corresponding environment variable
 // isn't set, so upgrading doesn't break an existing deployment.
@@ -28,7 +27,12 @@ import (
 
 // Config is the strongly typed application configuration.
 type Config struct {
-	Debug     bool
+	Debug bool
+
+	// Instance names this Noticoel server in notifications, e.g. "local".
+	// Optional.
+	Instance string
+
 	Server    ServerConfig
 	Auth      AuthConfig
 	Database  DatabaseConfig
@@ -90,10 +94,17 @@ type WebhookConfig struct {
 	URL     string
 }
 
-// DiscordConfig configures the Discord notifier.
+// DiscordConfig configures the Discord notifier. Webhook is the default
+// channel's, used when no route matches. Load fails if it or a route's
+// webhook is missing while Discord is enabled.
 type DiscordConfig struct {
 	Enabled bool
 	Webhook string
+	Routes  []DiscordRoute
+
+	// Channels holds the webhook of every NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>
+	// variable, by lowercase <CHANNEL>. An event can target any of them.
+	Channels map[string]string
 }
 
 // EmailConfig configures the email (SMTP) notifier.
@@ -145,72 +156,96 @@ type legacy struct {
 			From     string `yaml:"from"`
 		} `yaml:"email"`
 	} `yaml:"notifiers"`
+
+	// Discord isn't legacy: it holds the routing rules, decoded
+	// separately by parseDiscordRoutes.
+	Discord yaml.Node `yaml:"discord"`
 }
 
-// loadLegacy reads the YAML file at path if it exists. A missing file is
-// not an error — it just means there's nothing to fall back to. found
-// reports whether a file was actually read, so Load can tell "no file"
-// (meaning "no override") apart from a file whose fields happen to match
-// their own zero value.
-func loadLegacy(path string) (l legacy, found bool, err error) {
+// defaults returns the value of every setting that neither the
+// environment nor the YAML file provides.
+func defaults() (l legacy) {
+	l.Server.Host = "0.0.0.0"
+	l.Server.Port = 8080
+	l.Database.Path = "./data/noticoel.db"
+	l.Notifiers.Telegram.Enabled = true
+	l.Notifiers.Ntfy.Server = "https://ntfy.sh"
+	l.Notifiers.Email.Port = 587
+
+	return l
+}
+
+// loadLegacy reads the YAML file at path on top of the defaults, so a
+// setting absent from the file keeps its default. A missing file is not
+// an error.
+func loadLegacy(path string) (legacy, error) {
+	l := defaults()
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return legacy{}, false, nil
+			return l, nil
 		}
 
-		return legacy{}, false, fmt.Errorf("read config: %w", err)
+		return legacy{}, fmt.Errorf("read config: %w", err)
 	}
 
 	if err := yaml.Unmarshal(data, &l); err != nil {
-		return legacy{}, false, fmt.Errorf("decode config: %w", err)
+		return legacy{}, fmt.Errorf("decode config: %w", err)
 	}
 
-	return l, true, nil
+	return l, nil
 }
 
 // Load builds the Config from environment variables, falling back to the
 // optional legacy YAML file at path for any field whose environment
 // variable isn't set, and to a hardcoded default after that.
 func Load(path string) (*Config, error) {
-	l, found, err := loadLegacy(path)
+	l, err := loadLegacy(path)
+	if err != nil {
+		return nil, err
+	}
+
+	discordRoutes, err := parseDiscordRoutes(l.Discord)
 	if err != nil {
 		return nil, err
 	}
 
 	cfg := &Config{
-		Debug: envBool("NOTICOEL_DEBUG", fallbackBool(found, l.Debug, false)),
+		Debug:    envBool("NOTICOEL_DEBUG", l.Debug),
+		Instance: os.Getenv("NOTICOEL_INSTANCE"),
 		Server: ServerConfig{
-			Host: envString("NOTICOEL_SERVER_HOST", fallbackString(found, l.Server.Host, "0.0.0.0")),
-			Port: envInt("NOTICOEL_SERVER_PORT", fallbackInt(found, l.Server.Port, 8080)),
+			Host: envString("NOTICOEL_SERVER_HOST", l.Server.Host),
+			Port: envInt("NOTICOEL_SERVER_PORT", l.Server.Port),
 		},
 		Database: DatabaseConfig{
-			Path: envString("NOTICOEL_DATABASE_PATH", fallbackString(found, l.Database.Path, "./data/noticoel.db")),
+			Path: envString("NOTICOEL_DATABASE_PATH", l.Database.Path),
 		},
 		Notifiers: NotifiersConfig{
 			Telegram: TelegramConfig{
-				Enabled: envBool("NOTICOEL_TELEGRAM_ENABLED", fallbackBool(found, l.Notifiers.Telegram.Enabled, true)),
+				Enabled: envBool("NOTICOEL_TELEGRAM_ENABLED", l.Notifiers.Telegram.Enabled),
 			},
 			Ntfy: NtfyConfig{
-				Enabled: envBool("NOTICOEL_NTFY_ENABLED", fallbackBool(found, l.Notifiers.Ntfy.Enabled, false)),
-				Server:  envString("NOTICOEL_NTFY_SERVER", fallbackString(found, l.Notifiers.Ntfy.Server, "https://ntfy.sh")),
-				Topic:   envString("NOTICOEL_NTFY_TOPIC", fallbackString(found, l.Notifiers.Ntfy.Topic, "")),
+				Enabled: envBool("NOTICOEL_NTFY_ENABLED", l.Notifiers.Ntfy.Enabled),
+				Server:  envString("NOTICOEL_NTFY_SERVER", l.Notifiers.Ntfy.Server),
+				Topic:   envString("NOTICOEL_NTFY_TOPIC", l.Notifiers.Ntfy.Topic),
 			},
 			Webhook: WebhookConfig{
-				Enabled: envBool("NOTICOEL_WEBHOOK_ENABLED", fallbackBool(found, l.Notifiers.Webhook.Enabled, false)),
-				URL:     envString("NOTICOEL_WEBHOOK_URL", fallbackString(found, l.Notifiers.Webhook.URL, "")),
+				Enabled: envBool("NOTICOEL_WEBHOOK_ENABLED", l.Notifiers.Webhook.Enabled),
+				URL:     envString("NOTICOEL_WEBHOOK_URL", l.Notifiers.Webhook.URL),
 			},
 			Discord: DiscordConfig{
-				Enabled: envBool("NOTICOEL_DISCORD_ENABLED", fallbackBool(found, l.Notifiers.Discord.Enabled, false)),
-				Webhook: envString("NOTICOEL_DISCORD_WEBHOOK", fallbackString(found, l.Notifiers.Discord.Webhook, "")),
+				Enabled: envBool("NOTICOEL_DISCORD_ENABLED", l.Notifiers.Discord.Enabled),
+				Webhook: envString("NOTICOEL_DISCORD_WEBHOOK", l.Notifiers.Discord.Webhook),
+				Routes:  discordRoutes,
 			},
 			Email: EmailConfig{
-				Enabled:  envBool("NOTICOEL_EMAIL_ENABLED", fallbackBool(found, l.Notifiers.Email.Enabled, false)),
-				Host:     envString("NOTICOEL_EMAIL_HOST", fallbackString(found, l.Notifiers.Email.Host, "")),
-				Port:     envInt("NOTICOEL_EMAIL_PORT", fallbackInt(found, l.Notifiers.Email.Port, 587)),
-				Username: envString("NOTICOEL_EMAIL_USERNAME", fallbackString(found, l.Notifiers.Email.Username, "")),
-				Password: envString("NOTICOEL_EMAIL_PASSWORD", fallbackString(found, l.Notifiers.Email.Password, "")),
-				From:     envString("NOTICOEL_EMAIL_FROM", fallbackString(found, l.Notifiers.Email.From, "")),
+				Enabled:  envBool("NOTICOEL_EMAIL_ENABLED", l.Notifiers.Email.Enabled),
+				Host:     envString("NOTICOEL_EMAIL_HOST", l.Notifiers.Email.Host),
+				Port:     envInt("NOTICOEL_EMAIL_PORT", l.Notifiers.Email.Port),
+				Username: envString("NOTICOEL_EMAIL_USERNAME", l.Notifiers.Email.Username),
+				Password: envString("NOTICOEL_EMAIL_PASSWORD", l.Notifiers.Email.Password),
+				From:     envString("NOTICOEL_EMAIL_FROM", l.Notifiers.Email.From),
 			},
 		},
 	}
@@ -229,37 +264,13 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
+	if cfg.Notifiers.Discord.Enabled {
+		if err := loadDiscordWebhooks(&cfg.Notifiers.Discord); err != nil {
+			return nil, err
+		}
+	}
+
 	return cfg, nil
-}
-
-// fallbackString returns the legacy YAML value when a file was found,
-// otherwise def.
-func fallbackString(found bool, yamlValue, def string) string {
-	if found {
-		return yamlValue
-	}
-
-	return def
-}
-
-// fallbackBool returns the legacy YAML value when a file was found,
-// otherwise def.
-func fallbackBool(found bool, yamlValue, def bool) bool {
-	if found {
-		return yamlValue
-	}
-
-	return def
-}
-
-// fallbackInt returns the legacy YAML value when a file was found,
-// otherwise def.
-func fallbackInt(found bool, yamlValue, def int) int {
-	if found {
-		return yamlValue
-	}
-
-	return def
 }
 
 // envString returns the environment variable's value, or def if unset.
