@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - Discord notifier: events are sent to a Discord channel webhook as an embed colored by severity (`NOTICOEL_DISCORD_ENABLED`, `NOTICOEL_DISCORD_WEBHOOK`)
 - Discord routes: `config/config.yaml` can send events to different channels based on their source, category, type or severity, with one `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable per channel
+- `NOTICOEL_INSTANCE` names the Noticoel server in every notification, e.g. to tell a local test server from production
 
 ### Changed
 
@@ -30,20 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Adapters for third-party webhooks — Forgejo, GitHub, GitLab, Gitea — each converting its native payload into the internal Event model behind its own `POST /api/v1/adapters/{name}` route, then flowing through the same validation, persistence and dispatch as the generic Event API
-- Infrastructure configuration (server, database, which notifiers are enabled, their credentials) can now be set entirely through `NOTICOEL_*` environment variables — a Docker deployment no longer needs to mount a config file, just an `environment:` block
 - [Troubleshooting guide](docs/troubleshooting.md), covering startup failures, silent notifier failures, and Docker deployment gotchas
 
 ### Changed
 
 - **Breaking:** renamed the event API routes to `POST /api/v1/events/create` and `GET /api/v1/events/list`
-- `config/config.yaml` is now optional and reserved for future business configuration; an existing pre-2.0 file (with `server:`, `database:`, `notifiers:` sections) still works as a fallback for any environment variable left unset
 - Documented the Docker Compose gotchas that come from the image having no `WORKDIR` and running as a fixed non-root UID: `NOTICOEL_DATABASE_PATH` (and a mounted `config.yaml`) need an absolute path, and a bind-mounted data directory needs a one-shot `chown` before Noticoel starts
 
 ## [0.1.3] - 2026-07-19
 
 ### Added
 
+- Adapters for third-party webhooks — Forgejo, GitHub, GitLab, Gitea — each converting its native payload into the internal Event model behind its own `POST /api/v1/adapters/{name}` route, then flowing through the same validation, persistence and dispatch as the generic Event API
+- Infrastructure configuration (server, database, which notifiers are enabled, their credentials) can now be set entirely through `NOTICOEL_*` environment variables — a Docker deployment no longer needs to mount a config file, just an `environment:` block
 - `category` field on events, for grouping related event types (e.g. `billing`, `ci`)
 - `Severity` type (`info`, `warning`, `error`, `critical`), validated on every event instead of an arbitrary string
 
@@ -51,6 +53,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** renamed the `status` event field to `severity`; it must now be one of `info`, `warning`, `error`, `critical`
 - **Breaking:** renamed the `data` event field to `metadata`
+- `config/config.yaml` is now optional and reserved for future business configuration; an existing pre-2.0 file (with `server:`, `database:`, `notifiers:` sections) still works as a fallback for any environment variable left unset
+
+## [0.1.2] - 2026-07-19
+
+### Changed
+
+- The OCI image is now published for both `linux/amd64` and `linux/arm64`, as `ghcr.io/mzeahmed/noticoel`
+
+## [0.1.1] - 2026-07-19
+
+### Changed
+
+- **Breaking:** renamed the secret environment variables: `AUTH_TOKEN` is now `NOTICOEL_AUTH_TOKEN`, `TELEGRAM_BOT_TOKEN` is now `NOTICOEL_TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` is now `NOTICOEL_TELEGRAM_CHAT_ID`
+
+### Fixed
+
+- The release workflow is now allowed to push the OCI image to GHCR
 
 ## [0.1.0] - 2026-07-19
 
@@ -65,6 +84,14 @@ First release. Noticoel receives events over HTTP and dispatches notifications t
 - `GET /health` and `GET /version` endpoints
 - Structured logging (`log/slog`), request logging and panic recovery middleware
 - Graceful shutdown
-- YAML configuration, with secrets (`NOTICOEL_AUTH_TOKEN`, `NOTICOEL_TELEGRAM_BOT_TOKEN`, `NOTICOEL_TELEGRAM_CHAT_ID`) read from environment variables / `.env`
+- YAML configuration, with secrets (`AUTH_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) read from environment variables / `.env`
 - Example scripts (`send.sh`, `list.sh`) and sample event payloads
 - Single-binary distribution for Linux, macOS and Windows via GoReleaser, plus an OCI image
+
+[Unreleased]: https://github.com/mzeahmed/noticoel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mzeahmed/noticoel/compare/v0.1.4...v0.2.0
+[0.1.4]: https://github.com/mzeahmed/noticoel/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/mzeahmed/noticoel/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/mzeahmed/noticoel/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/mzeahmed/noticoel/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/mzeahmed/noticoel/releases/tag/v0.1.0
