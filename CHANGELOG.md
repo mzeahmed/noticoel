@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Fixed
 
 - A panic while sending to a Discord channel is now reported as a failed delivery instead of crashing Noticoel
@@ -93,7 +95,8 @@ First release. Noticoel receives events over HTTP and dispatches notifications t
 - Example scripts (`send.sh`, `list.sh`) and sample event payloads
 - Single-binary distribution for Linux, macOS and Windows via GoReleaser, plus an OCI image
 
-[Unreleased]: https://github.com/mzeahmed/noticoel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mzeahmed/noticoel/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/mzeahmed/noticoel/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mzeahmed/noticoel/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/mzeahmed/noticoel/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/mzeahmed/noticoel/compare/v0.1.2...v0.1.3
