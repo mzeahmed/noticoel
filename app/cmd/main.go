@@ -35,7 +35,7 @@ func runConfig() error {
 
 	log := logger.New(cfg.Debug)
 
-	disp := dispatcher.New()
+	disp := dispatcher.New(cfg.Instance)
 
 	if cfg.Notifiers.Telegram.Enabled {
 		disp.Register(telegram.New(telegram.Config{

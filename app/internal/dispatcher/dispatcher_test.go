@@ -33,7 +33,7 @@ func TestDispatchIsConcurrentAndBounded(t *testing.T) {
 			return ctx.Err()
 		}
 
-		d := New()
+		d := New("")
 		d.Register(fakeNotifier{"slow-1", sleep})
 		d.Register(fakeNotifier{"hanging", hang})
 		d.Register(fakeNotifier{"slow-2", sleep})
@@ -57,7 +57,7 @@ func TestDispatchIsConcurrentAndBounded(t *testing.T) {
 }
 
 func TestDispatchRecoversFromPanic(t *testing.T) {
-	d := New()
+	d := New("")
 	d.Register(fakeNotifier{"broken", func(context.Context) error { panic("boom") }})
 	d.Register(fakeNotifier{"ok", func(context.Context) error { return nil }})
 
@@ -69,5 +69,26 @@ func TestDispatchRecoversFromPanic(t *testing.T) {
 
 	if !results[1].Success {
 		t.Errorf("the other notifier should succeed: %+v", results[1])
+	}
+}
+
+type recordingNotifier struct{ got notifier.Message }
+
+func (r *recordingNotifier) Name() string { return "recording" }
+
+func (r *recordingNotifier) Notify(_ context.Context, msg notifier.Message) notifier.Result {
+	r.got = msg
+
+	return notifier.Result{Success: true}
+}
+
+func TestDispatchAddsInstance(t *testing.T) {
+	n := &recordingNotifier{}
+	d := New("local")
+	d.Register(n)
+	d.Dispatch(context.Background(), notifier.Message{Source: "forgejo"})
+
+	if n.got.Instance != "local" || n.got.Source != "forgejo" {
+		t.Errorf("unexpected message: %+v", n.got)
 	}
 }

@@ -7,6 +7,10 @@ import "context"
 // type so notifier/dispatcher never depends on it (event.Service depends
 // on dispatcher, not the other way around).
 type Message struct {
+	// Instance names the Noticoel server sending the notification. Empty
+	// when it isn't configured.
+	Instance string
+
 	Source   string
 	Category string
 	Type     string
@@ -20,13 +24,20 @@ type Message struct {
 }
 
 // Origin tells the reader where the notification comes from: the source,
-// followed by the repository when there is one.
+// preceded by the Noticoel instance and followed by the repository when
+// there is one, e.g. "[local] github · acme/app".
 func (m Message) Origin() string {
-	if m.Repository == "" {
-		return m.Source
+	origin := m.Source
+
+	if m.Instance != "" {
+		origin = "[" + m.Instance + "] " + origin
 	}
 
-	return m.Source + " · " + m.Repository
+	if m.Repository != "" {
+		origin += " · " + m.Repository
+	}
+
+	return origin
 }
 
 type Notifier interface {

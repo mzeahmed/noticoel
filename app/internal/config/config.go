@@ -27,7 +27,12 @@ import (
 
 // Config is the strongly typed application configuration.
 type Config struct {
-	Debug     bool
+	Debug bool
+
+	// Instance names this Noticoel server in notifications, e.g. "local".
+	// Optional.
+	Instance string
+
 	Server    ServerConfig
 	Auth      AuthConfig
 	Database  DatabaseConfig
@@ -203,7 +208,8 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg := &Config{
-		Debug: envBool("NOTICOEL_DEBUG", l.Debug),
+		Debug:    envBool("NOTICOEL_DEBUG", l.Debug),
+		Instance: os.Getenv("NOTICOEL_INSTANCE"),
 		Server: ServerConfig{
 			Host: envString("NOTICOEL_SERVER_HOST", l.Server.Host),
 			Port: envInt("NOTICOEL_SERVER_PORT", l.Server.Port),

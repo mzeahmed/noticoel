@@ -1,5 +1,5 @@
 {
-  "source": "forgejo",
+  "source": "test",
   "category": "release",
   "type": "release.published",
   "severity": "info",

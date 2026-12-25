@@ -157,6 +157,7 @@ Noticoel validates its required secrets at startup and refuses to start if one i
 | Variable | Default | Description |
 |---|---|---|
 | `NOTICOEL_DEBUG` | `false` | Human-readable logs at DEBUG level instead of JSON at INFO |
+| `NOTICOEL_INSTANCE` | *(empty)* | Name of this Noticoel server, shown in every notification (e.g. `local`, `staging`) |
 | `NOTICOEL_SERVER_HOST` | `0.0.0.0` | HTTP server bind address |
 | `NOTICOEL_SERVER_PORT` | `8080` | HTTP server port |
 | `NOTICOEL_DATABASE_PATH` | `./data/noticoel.db` | SQLite database file path |
@@ -283,7 +284,9 @@ Air automatically rebuilds and restarts Noticoel whenever a `.go`, `.yaml` or `.
 
 # Notifiers
 
-Every notification starts with where it comes from: the event's `source`, followed by its repository when `metadata` has a `repository` (or `project`) key, e.g. `forgejo · example/example-app`.
+Every notification starts with where it comes from: the event's `source`, followed by its repository when `metadata` has a `repository` (or `project`) key, e.g. `test · example/example-app`.
+
+If several Noticoel servers notify the same channels, set `NOTICOEL_INSTANCE` to tell them apart. With `NOTICOEL_INSTANCE=local`, notifications sent while testing on your machine start with `[local] test · example/example-app`.
 
 ## Telegram
 

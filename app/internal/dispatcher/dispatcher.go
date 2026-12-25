@@ -15,11 +15,14 @@ import (
 const notifyTimeout = 8 * time.Second
 
 type Dispatcher struct {
+	instance  string
 	notifiers []notifier.Notifier
 }
 
-func New() *Dispatcher {
-	return &Dispatcher{}
+// New creates a Dispatcher. instance is the name of this Noticoel server,
+// added to every message; it may be empty.
+func New(instance string) *Dispatcher {
+	return &Dispatcher{instance: instance}
 }
 
 func (d *Dispatcher) Register(n notifier.Notifier) {
@@ -30,6 +33,8 @@ func (d *Dispatcher) Register(n notifier.Notifier) {
 // channel doesn't delay the others, and waits for all of them. Results
 // are in registration order.
 func (d *Dispatcher) Dispatch(ctx context.Context, msg notifier.Message) []notifier.Result {
+	msg.Instance = d.instance
+
 	ctx, cancel := context.WithTimeout(ctx, notifyTimeout)
 	defer cancel()
 
