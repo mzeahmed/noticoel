@@ -112,6 +112,10 @@ func (n *Notifier) notify(ctx context.Context, msg notifier.Message) error {
 	}
 
 	targets := n.config.targets(msg)
+
+	// Same pattern as Dispatcher.Dispatch, where it is explained in detail:
+	// one goroutine per channel, each writing to its own slot of errs. A slot
+	// stays nil when the delivery succeeds.
 	errs := make([]error, len(targets))
 
 	var wg sync.WaitGroup
@@ -122,12 +126,22 @@ func (n *Notifier) notify(ctx context.Context, msg notifier.Message) error {
 			}
 		})
 	}
-	wg.Wait()
+	wg.Wait() // until every channel has answered or timed out
 
+	// Join ignores the nil errors, and returns nil if there are only those.
 	return errors.Join(errs...)
 }
 
-func (n *Notifier) send(ctx context.Context, webhook string, payload []byte) error {
+// send posts payload to webhook. It runs in its own goroutine, out of reach
+// of the dispatcher's recover: it needs its own, or a panic here would crash
+// the process.
+func (n *Notifier) send(ctx context.Context, webhook string, payload []byte) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhook, bytes.NewReader(payload))
 	if err != nil {
 		return notifier.WithoutURL(err)

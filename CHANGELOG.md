@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A panic while sending to a Discord channel is now reported as a failed delivery instead of crashing Noticoel
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

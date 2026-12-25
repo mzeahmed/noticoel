@@ -113,3 +113,29 @@ func TestValidateTargetedChannel(t *testing.T) {
 		}
 	}
 }
+
+type panickingTransport struct{}
+
+func (panickingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path == "/broken" {
+		panic("boom")
+	}
+
+	return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, nil
+}
+
+func TestNotifyRecoversFromPanic(t *testing.T) {
+	match := Match{Category: []string{"ci"}}
+
+	n := New(Config{Routes: []Route{
+		{"broken", "http://discord.example/broken", match},
+		{"working", "http://discord.example/working", match},
+	}})
+	n.client.Transport = panickingTransport{}
+
+	result := n.Notify(context.Background(), notifier.Message{Category: "ci"})
+
+	if result.Success || result.Error == nil || result.Error.Error() != "channel broken: panic: boom" {
+		t.Errorf("unexpected result: %+v", result)
+	}
+}
