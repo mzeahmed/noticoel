@@ -139,3 +139,27 @@ func TestNotifyRecoversFromPanic(t *testing.T) {
 		t.Errorf("unexpected result: %+v", result)
 	}
 }
+
+func TestClaims(t *testing.T) {
+	// The dispatcher looks for this interface: losing it would go unnoticed.
+	var n notifier.Claimer = New(Config{
+		Webhook:  "default-url",
+		Channels: map[string]string{"ci": "ci-url"},
+		Routes:   []Route{{"alerts", "alerts-url", Match{Severity: []string{"error"}}}},
+	})
+
+	for _, tt := range []struct {
+		name string
+		msg  notifier.Message
+		want bool
+	}{
+		{"named channel", notifier.Message{DiscordChannel: "ci"}, true},
+		{"default channel named explicitly", notifier.Message{DiscordChannel: "default"}, true},
+		{"matching route", notifier.Message{Severity: "error"}, true},
+		{"neither", notifier.Message{Severity: "info"}, false},
+	} {
+		if got := n.Claims(tt.msg); got != tt.want {
+			t.Errorf("%s: got %t, want %t", tt.name, got, tt.want)
+		}
+	}
+}

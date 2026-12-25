@@ -42,9 +42,39 @@ func (d *Dispatcher) Validate(msg notifier.Message) error {
 	return nil
 }
 
-// Dispatch sends msg to every registered notifier concurrently, so a slow
-// channel doesn't delay the others, and waits for all of them. Results
-// are in registration order.
+// recipients returns the notifiers msg goes to, so that an event isn't
+// announced twice:
+//   - those claiming it, if any (e.g. Discord, when the event names a channel);
+//   - else those that never claim anything, such as Telegram: they are the
+//     general-purpose ones;
+//   - else, when there are none (Telegram disabled), all of them.
+func (d *Dispatcher) recipients(msg notifier.Message) []notifier.Notifier {
+	var claiming, general []notifier.Notifier
+
+	for _, n := range d.notifiers {
+		c, ok := n.(notifier.Claimer)
+
+		switch {
+		case !ok:
+			general = append(general, n)
+		case c.Claims(msg):
+			claiming = append(claiming, n)
+		}
+	}
+
+	switch {
+	case len(claiming) > 0:
+		return claiming
+	case len(general) > 0:
+		return general
+	default:
+		return d.notifiers
+	}
+}
+
+// Dispatch sends msg to its recipients concurrently, so a slow channel
+// doesn't delay the others, and waits for all of them. Results are in
+// registration order.
 func (d *Dispatcher) Dispatch(ctx context.Context, msg notifier.Message) []notifier.Result {
 	msg.Instance = d.instance
 
@@ -53,14 +83,16 @@ func (d *Dispatcher) Dispatch(ctx context.Context, msg notifier.Message) []notif
 	ctx, cancel := context.WithTimeout(ctx, notifyTimeout)
 	defer cancel()
 
+	recipients := d.recipients(msg)
+
 	// One slot per notifier, created in advance: each goroutine only writes
 	// to its own slot, so they never conflict and no lock (mutex) is needed.
-	results := make([]notifier.Result, len(d.notifiers))
+	results := make([]notifier.Result, len(recipients))
 
 	// A goroutine is a function running at the same time as the rest of the
 	// program. The WaitGroup counts those still running.
 	var wg sync.WaitGroup
-	for i, n := range d.notifiers {
+	for i, n := range recipients {
 		// wg.Go starts the function in a new goroutine and returns at once,
 		// without waiting for it: the loop moves on to the next notifier
 		// while this one is still sending.

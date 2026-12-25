@@ -64,7 +64,7 @@ func (s *Service) Create(ctx context.Context, e Event) (Event, error) {
 	return e, nil
 }
 
-// dispatch sends e to every registered notifier and logs any failure.
+// dispatch hands e to the dispatcher, which picks its notifiers, and logs any failure.
 func (s *Service) dispatch(ctx context.Context, e Event) {
 	results := s.dispatcher.Dispatch(ctx, toMessage(e))
 

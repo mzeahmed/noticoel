@@ -95,8 +95,9 @@ type WebhookConfig struct {
 }
 
 // DiscordConfig configures the Discord notifier. Webhook is the default
-// channel's, used when no route matches. Load fails if it or a route's
-// webhook is missing while Discord is enabled.
+// channel's, used when the event names no channel and no route matches.
+// Load fails if it or a route's webhook is missing while Discord is
+// enabled.
 type DiscordConfig struct {
 	Enabled bool
 	Webhook string

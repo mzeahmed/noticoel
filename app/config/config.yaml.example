@@ -12,6 +12,7 @@
 
 # Each channel needs its webhook URL in NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>,
 # e.g. NOTICOEL_DISCORD_WEBHOOK_CI. Events matching no route go to
+# Telegram or, when it is disabled, to the channel of
 # NOTICOEL_DISCORD_WEBHOOK. See the README's Discord section.
 #
 #discord:

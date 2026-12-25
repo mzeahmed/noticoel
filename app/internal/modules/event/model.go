@@ -62,7 +62,7 @@ type Event struct {
 	Metadata map[string]string `json:"metadata,omitempty"`
 
 	// DiscordChannel names the Discord channel to notify, bypassing the
-	// configured routes. Optional. It only affects delivery and isn't
+	// configured routes and the other notifiers. Optional. It only affects delivery and isn't
 	// stored with the event.
 	DiscordChannel string `json:"discord_channel,omitempty"`
 

@@ -71,10 +71,19 @@ func (c Config) channelWebhook(name string) (string, bool) {
 	return "", false
 }
 
-// targets returns the channels msg goes to: the one it targets if any,
-// else those of every matching route, each webhook at most once, or the
-// default channel when none matches.
+// targets returns the channels msg goes to: those it is meant for, or the
+// default channel when there are none.
 func (c Config) targets(msg notifier.Message) []target {
+	if targets := c.claimedTargets(msg); len(targets) > 0 {
+		return targets
+	}
+
+	return []target{{defaultChannel, c.Webhook}}
+}
+
+// claimedTargets returns the channels msg is meant for: the one it names if
+// any, else those of every matching route, each webhook at most once.
+func (c Config) claimedTargets(msg notifier.Message) []target {
 	if msg.DiscordChannel != "" {
 		if webhook, ok := c.channelWebhook(msg.DiscordChannel); ok {
 			return []target{{msg.DiscordChannel, webhook}}
@@ -92,10 +101,6 @@ func (c Config) targets(msg notifier.Message) []target {
 
 		seen[r.Webhook] = true
 		targets = append(targets, target{r.Channel, r.Webhook})
-	}
-
-	if len(targets) == 0 {
-		return []target{{defaultChannel, c.Webhook}}
 	}
 
 	return targets
