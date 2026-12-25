@@ -23,7 +23,8 @@ type Message struct {
 	Repository string
 
 	// DiscordChannel is the Discord channel targeted by the producer.
-	// Empty leaves the choice to the Discord routes.
+	// Empty leaves the choice to the Discord routes, then to the
+	// dispatcher.
 	DiscordChannel string
 }
 
@@ -48,6 +49,13 @@ func (m Message) Origin() string {
 // accepted, that a message isn't deliverable as requested.
 type Validator interface {
 	Validate(msg Message) error
+}
+
+// Claimer is implemented by notifiers an event can be meant for
+// specifically, e.g. because it names one of their channels. A claimed
+// message only goes to the notifiers claiming it.
+type Claimer interface {
+	Claims(msg Message) bool
 }
 
 type Notifier interface {

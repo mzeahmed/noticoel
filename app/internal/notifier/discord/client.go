@@ -84,6 +84,12 @@ func (n *Notifier) Validate(msg notifier.Message) error {
 	return nil
 }
 
+// Claims reports whether msg is meant for Discord: it names a channel, or
+// matches a route.
+func (n *Notifier) Claims(msg notifier.Message) bool {
+	return len(n.config.claimedTargets(msg)) > 0
+}
+
 // Notify sends msg to every channel it is routed to, concurrently. It
 // succeeds only if all of them accept it.
 func (n *Notifier) Notify(ctx context.Context, msg notifier.Message) notifier.Result {

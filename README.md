@@ -288,6 +288,18 @@ Every notification starts with where it comes from: the event's `source`, follow
 
 If several Noticoel servers notify the same channels, set `NOTICOEL_INSTANCE` to tell them apart. With `NOTICOEL_INSTANCE=local`, notifications sent while testing on your machine start with `[local] test · example/example-app`.
 
+## Which notifier gets an event
+
+Each event goes to a single notifier, so that it isn't announced twice:
+
+| Event | Sent to |
+|---|---|
+| Has a [`discord_channel`](#choosing-the-channel-in-the-request) | That Discord channel |
+| Matches one or more [Discord routes](#one-channel-per-kind-of-event) | The channels of these routes |
+| Anything else | Telegram or, when it is disabled, the default Discord channel |
+
+When Discord is disabled, everything goes to Telegram. There is no fallback: if a delivery fails, it is logged but not retried on the other notifier.
+
 ## Telegram
 
 ### 1. Create a bot
@@ -354,7 +366,7 @@ export NOTICOEL_DISCORD_WEBHOOK_ALERTS=...
 
 - `match` accepts `source`, `category`, `type` and `severity`. Each takes a value or a list, where any value may match; when several fields are given, all of them must match. Matching is case-sensitive, and `*` stands for any characters.
 - An event goes to the channel of **every** matching route: with the routes above, a failed CI workflow is posted to both `ci` and `alerts`. A channel never gets the same event twice.
-- An event matching no route goes to the default channel.
+- An event matching no route goes to Telegram or, when it is disabled, to the default channel.
 - Noticoel refuses to start if a route is invalid or its webhook variable is missing.
 
 ### Choosing the channel in the request
@@ -378,7 +390,7 @@ curl -X POST http://localhost:8080/api/v1/events/create \
 - Every `NOTICOEL_DISCORD_WEBHOOK_<CHANNEL>` variable defines a channel that can be targeted, whether or not a route uses it: no `config.yaml` needed. `default` is the channel of `NOTICOEL_DISCORD_WEBHOOK`.
 - The event goes to that channel only; the routes are ignored. Without `discord_channel`, they apply as usual.
 - An unknown channel is rejected with a `400`, and the event isn't stored.
-- Other notifiers, such as Telegram, still receive the event. If Discord is disabled, the field is ignored.
+- Telegram doesn't receive the event. If Discord is disabled, the field is ignored and the event goes to Telegram.
 
 ---
 

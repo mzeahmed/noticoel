@@ -92,7 +92,7 @@ A **native Event producer** already speaks Noticoel's Event model, so it publish
 2. If it came through an adapter, the adapter converts the native payload into an Event first.
 3. Noticoel validates the Event.
 4. The Event is persisted.
-5. The Dispatcher forwards the Event to every enabled notifier.
+5. The Dispatcher picks the notifiers the Event goes to.
 6. Each notifier sends its own notification.
 
 ---
@@ -157,7 +157,7 @@ type Event struct {
 - **Metadata** — arbitrary producer-specific context that doesn't belong in Title/Message.
 - **DiscordChannel** — an optional Discord channel to notify, bypassing the routes. A delivery instruction, not stored with the event.
 
-Every notifier receives the same Event object.
+Every notifier works from the same Event object.
 
 ---
 
@@ -192,7 +192,8 @@ The Dispatcher coordinates notification delivery.
 Responsibilities:
 
 - receive an Event
-- call every enabled notifier concurrently, with a timeout
+- pick its recipients: the notifiers claiming it (e.g. Discord, when the Event names a channel or matches a route), else the general-purpose ones (Telegram), else all of them
+- call them concurrently, with a timeout
 - collect delivery errors
 - report failures
 

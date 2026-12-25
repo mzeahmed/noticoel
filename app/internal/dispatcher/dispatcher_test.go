@@ -2,6 +2,7 @@ package dispatcher
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -90,5 +91,48 @@ func TestDispatchAddsInstance(t *testing.T) {
 
 	if n.got.Instance != "local" || n.got.Source != "forgejo" {
 		t.Errorf("unexpected message: %+v", n.got)
+	}
+}
+
+// claimingNotifier only claims the messages naming a Discord channel.
+type claimingNotifier struct{ fakeNotifier }
+
+func (claimingNotifier) Claims(msg notifier.Message) bool { return msg.DiscordChannel != "" }
+
+func TestDispatchPicksRecipients(t *testing.T) {
+	succeed := func(context.Context) error { return nil }
+	telegram := fakeNotifier{"telegram", succeed}
+	discord := claimingNotifier{fakeNotifier{"discord", succeed}}
+
+	claimed := notifier.Message{DiscordChannel: "ci"}
+	unclaimed := notifier.Message{}
+
+	for _, tt := range []struct {
+		name      string
+		notifiers []notifier.Notifier
+		msg       notifier.Message
+		want      []string
+	}{
+		{"claimed", []notifier.Notifier{telegram, discord}, claimed, []string{"discord"}},
+		{"unclaimed", []notifier.Notifier{telegram, discord}, unclaimed, []string{"telegram"}},
+		{"unclaimed without Telegram", []notifier.Notifier{discord}, unclaimed, []string{"discord"}},
+		{"claimed without Discord", []notifier.Notifier{telegram}, claimed, []string{"telegram"}},
+		{"nothing enabled", nil, unclaimed, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := New("")
+			for _, n := range tt.notifiers {
+				d.Register(n)
+			}
+
+			var got []string
+			for _, result := range d.Dispatch(context.Background(), tt.msg) {
+				got = append(got, result.Notifier)
+			}
+
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("sent to %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

@@ -3,7 +3,8 @@ package discord
 type Config struct {
 	Enabled bool
 
-	// Webhook is the default channel's, used when no route matches.
+	// Webhook is the default channel's, used when the event names no channel
+	// and no route matches.
 	Webhook string
 	Routes  []Route
 
