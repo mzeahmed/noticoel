@@ -1,0 +1,48 @@
+# Brings main into develop after every merged pull request, so that develop
+# never falls behind. On a conflict, it fails without pushing anything: the
+# merge then has to be done by hand.
+name: Sync develop
+
+# A push to main rather than a closed pull request: for one coming from a
+# fork, the latter only gets a read-only token and couldn't push.
+on:
+  push:
+    branches:
+      - main
+
+# contents: write is what lets the job push to develop.
+permissions:
+  contents: write
+
+# One sync at a time, so that two pull requests merged in a row don't push
+# to develop concurrently.
+concurrency:
+  group: sync-develop
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge main into develop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          # Merging needs the full history.
+          fetch-depth: 0
+
+      - name: Merge main
+        # Fast-forwards when develop has no commit of its own, and does
+        # nothing when it already contains main.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+
+          if ! git merge origin/main -m "chore: merge main into develop"; then
+            echo "::error::Conflict while merging main into develop: resolve it by hand."
+            exit 1
+          fi
+
+          git push origin develop
